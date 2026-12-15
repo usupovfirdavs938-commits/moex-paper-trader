@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1424"><title>MOEX Paper Trader</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1424;--card:#142238;--card2:#1b2c45;--line:#2a3c56;--txt:#edf4ff;--muted:#9aabc2;--blue:#79aaff;--green:#42d3a0;--red:#ff7782;--amber:#f4ca70}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{padding:21px 16px 16px;background:linear-gradient(135deg,#1b3455,#0b1424);border-bottom:1px solid var(--line)}
+h1{font-size:22px;margin:0 0 4px}header p{margin:0;color:var(--muted);font-size:12px}
+main{max-width:780px;margin:auto;padding:13px 12px 40px}.notice{border:1px solid #6c552b;background:#302818;color:#ffe7b0;border-radius:12px;padding:11px;font-size:12px;line-height:1.5;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.card{background:var(--card);border:1px solid var(--line);border-radius:15px;padding:14px;margin-bottom:10px;min-width:0}
+.kicker{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}.big{font-size:25px;font-weight:760;margin-top:5px;font-variant-numeric:tabular-nums}.sub,.muted{font-size:12px;color:var(--muted);margin-top:4px}
+h2{font-size:16px;margin:0 0 11px}.row{display:flex;align-items:center;justify-content:space-between;gap:8px}.pill{border-radius:20px;padding:4px 8px;background:#243852;color:#cfe0fb;font-size:10px}
+button{border:1px solid var(--line);border-radius:11px;padding:12px;background:var(--card2);color:var(--txt);font:600 14px system-ui;cursor:pointer}
+button.primary{background:#245ba9;border-color:#3979d0}button.danger{border-color:#74404b;color:#ffb5bb}button:disabled{opacity:.55}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:11px 0}.actions button{width:100%}.status{font-size:12px;color:var(--muted);line-height:1.5}
+table{width:100%;border-collapse:collapse;font-size:12px}th,td{text-align:left;padding:9px 5px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--muted);font-weight:600}.scroll{overflow-x:auto}
+.green{color:var(--green)}.red{color:var(--red)}.amber{color:var(--amber)}
+canvas{width:100%;height:160px;display:block}ul{padding-left:18px;color:var(--muted);font-size:12px;line-height:1.65;margin:8px 0}
+footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
+@media(min-width:600px){main{padding:20px}.big{font-size:29px}}
+</style></head>
+<body>
+<header><h1>MOEX Paper Trader</h1><p>Автоматическая бумажная торговля · дневная стратегия</p></header>
+<main>
+<div class="notice"><b>Только виртуальные сделки.</b> Приложение не подключается к брокеру и не отправляет реальные заявки. Автоматическая обработка выполняется, когда ты открываешь приложение и обновляешь данные; браузер не гарантирует работу в фоне.</div>
+<div class="grid">
+ <div class="card"><div class="kicker">Стоимость портфеля</div><div class="big" id="equity">5 000 ₽</div><div class="sub" id="pnl">Результат: 0 ₽</div></div>
+ <div class="card"><div class="kicker">Свободные деньги</div><div class="big" id="cash">5 000 ₽</div><div class="sub" id="openCount">Позиции: 0 / 3</div></div>
+ <div class="card"><div class="kicker">Закрытые сделки</div><div class="big" id="tradeCount">0</div><div class="sub">Виртуальный журнал</div></div>
+ <div class="card"><div class="kicker">Просадка от пика</div><div class="big" id="dd">0,00%</div><div class="sub" id="riskState">Риск-контроль активен</div></div>
+</div>
+<section class="card">
+ <div class="row"><h2>Управление</h2><span class="pill">PAPER MODE</span></div>
+ <div class="actions"><button class="primary" id="update">Обновить и обработать сессии</button><button id="reset" class="danger">Сбросить счёт</button></div>
+ <div class="status" id="status">Нажми обновление. Приложение загрузит дневные данные и обработает ещё не учтённые торговые сессии.</div>
+ <p class="muted">Старт торговли: 01.01.2024 · Бумаги: SBER, GAZP, LKOH, ROSN, NVTK, GMKN.</p>
+</section>
+<section class="card"><h2>Последние сигналы</h2><div class="scroll"><table><thead><tr><th>Тикер</th><th>Цена</th><th>RSI</th><th>Сигнал</th></tr></thead><tbody id="signals"><tr><td colspan="4" class="muted">Данные ещё не загружены</td></tr></tbody></table></div></section>
+<section class="card"><h2>График портфеля</h2><canvas id="chart"></canvas><div class="muted" id="chartLabel">График появится после обработки сессий.</div></section>
+<section class="card"><h2>Открытые виртуальные позиции</h2><div class="scroll"><table><thead><tr><th>Тикер</th><th>Шт.</th><th>Вход</th><th>Стоп</th><th>Стоимость</th></tr></thead><tbody id="positions"><tr><td colspan="5" class="muted">Нет открытых позиций</td></tr></tbody></table></div></section>
+<section class="card"><h2>Журнал сделок</h2><div class="scroll"><table><thead><tr><th>Дата</th><th>Тикер</th><th>Операция</th><th>Результат</th></tr></thead><tbody id="history"><tr><td colspan="4" class="muted">Сделок пока нет</td></tr></tbody></table></div></section>
+<section class="card"><h2>Параметры стратегии</h2><ul>
+<li>Вход по сигналу предыдущей закрытой дневной свечи, исполнение на следующем открытии.</li>
+<li>Фильтры: Close выше SMA200; SMA50 выше SMA200; пересечение SMA50 снизу вверх; RSI 50–65; объём не ниже среднего за 20 дней.</li>
+<li>Выход: стоп 2,5 ATR, закрытие ниже SMA50 или RSI ниже 40.</li>
+<li>Риск-бюджет на сделку — 0,5% текущей оценки портфеля; лимит позиции — 1 000 ₽; максимум 3 позиции.</li>
+<li>Комиссия и проскальзывание в модели — по 0,05% на сторону. Уточни тариф и лоты у брокера; лоты заданы как ориентировочные.</li>
+<li>При просадке 5% от максимума новые входы прекращаются.</li>
+</ul></section>
+<footer>Учебная симуляция. Не инвестиционная рекомендация. Прошлые результаты не гарантируют будущие.</footer>
+</main>
+<script>
+'use strict';
+const CFG={initial:5000,risk:.005,maxPosition:1000,maxPositions:3,maxDD:.05,fee:.0005,slip:.0005,start:'2024-01-01',dataFrom:'2023-01-01'};
+const TICKERS=['SBER','GAZP','LKOH','ROSN','NVTK','GMKN'];
+const LOT={SBER:1,GAZP:10,LKOH:1,ROSN:1,NVTK:1,GMKN:1};
+const $=id=>document.getElementById(id),rub=n=>Number(n).toLocaleString('ru-RU',{maximumFractionDigits:2})+' ₽';
+const fresh=()=>({cash:CFG.initial,positions:{},trades:[],curve:[],processedThrough:null,peak:CFG.initial,halted:false,lastPrices:{},signals:{},version:2});
+let account=fresh();
+function persist(){try{localStorage.setItem('moexPaperV2',JSON.stringify(account));}catch(e){$('status').textContent='Браузер запретил локальное сохранение. Не очищай данные страницы.';}}
+function restore(){try{let x=JSON.parse(localStorage.getItem('moexPaperV2'));if(x&&x.version===2)account=x;}catch(e){}render();}
+function mean(a,p){let o=Array(a.length).fill(null);for(let i=p-1;i<a.length;i++){let s=0;for(let j=i-p+1;j<=i;j++)s+=a[j];o[i]=s/p;}return o;}
+function calcRSI(c,p=14){let o=Array(c.length).fill(null);for(let i=p;i<c.length;i++){let up=0,dn=0;for(let j=i-p+1;j<=i;j++){let d=c[j]-c[j-1];if(d>0)up+=d;else dn-=d;}o[i]=dn===0?100:100-100/(1+up/dn);}return o;}
+function addIndicators(a){let c=a.map(x=>x.C),s50=mean(c,50),s200=mean(c,200),rsi=calcRSI(c),tr=a.map((x,i)=>i?Math.max(x.H-x.L,Math.abs(x.H-a[i-1].C),Math.abs(x.L-a[i-1].C)):x.H-x.L),atr=mean(tr,14),v20=mean(a.map(x=>x.V),20);
+ return a.map((x,i)=>({...x,s50:s50[i],s200:s200[i],rsi:rsi[i],atr:atr[i],v20:v20[i],
+ buy:i>0&&c[i]>s200[i]&&s50[i]>s200[i]&&c[i-1]<=s50[i-1]&&c[i]>s50[i]&&rsi[i]>=50&&rsi[i]<=65&&x.V>=v20[i]&&atr[i]!=null,
+ sell:c[i]<s50[i]||rsi[i]<40}));}
+async function fetchTicker(t){let start=0,all=[];while(true){let u=`https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQBR/securities/${t}/history.json?from=${CFG.dataFrom}&start=${start}&iss.meta=off&iss.only=history&history.columns=TRADEDATE,OPEN,HIGH,LOW,CLOSE,VOLUME`;let r=await fetch(u);if(!r.ok)throw Error(t+' HTTP '+r.status);let j=await r.json(),b=j.history;if(!b?.data?.length)break;let ix=Object.fromEntries(b.columns.map((x,i)=>[x,i]));let part=b.data.map(z=>({D:z[ix.TRADEDATE],O:+z[ix.OPEN],H:+z[ix.HIGH],L:+z[ix.LOW],C:+z[ix.CLOSE],V:+z[ix.VOLUME]})).filter(x=>x.D&&x.O>0&&x.H>0&&x.L>0&&x.C>0);all.push(...part);if(part.length<100)break;start+=100;await new Promise(ok=>setTimeout(ok,100));}if(all.length<220)throw Error(t+': недостаточно истории');return addIndicators(all);}
+const fee=v=>v*CFG.fee, buyFill=p=>p*(1+CFG.slip), sellFill=p=>p*(1-CFG.slip);
+function markValue(date,maps){return Object.entries(account.positions).reduce((s,[t,p])=>s+(maps[t].get(date)?.C??p.last??p.entry)*p.qty,0);}
+function closePosition(t,date,raw,reason){let p=account.positions[t],out=sellFill(raw),gross=out*p.qty,exitFee=fee(gross);account.cash+=gross-exitFee;let pnl=(out-p.entry)*p.qty-p.entryFee-exitFee;account.trades.push({date,ticker:t,side:'Продажа',qty:p.qty,price:out,pnl,reason});delete account.positions[t];}
+function processData(data){
+ const maps={},datesSet=new Set();for(let t in data){maps[t]=new Map(data[t].map(x=>[x.D,x]));data[t].forEach(x=>datesSet.add(x.D));}
+ const dates=[...datesSet].sort(),startIndex=account.processedThrough?dates.findIndex(d=>d>account.processedThrough):dates.findIndex(d=>d>=CFG.start);
+ if(startIndex<0)return 0;
+ let count=0;
+ for(let di=startIndex;di<dates.length;di++){
+  let d=dates[di];
+  // Exit rules use today's intraday stop and yesterday's completed daily signal.
+  for(let t of Object.keys(account.positions)){
+   let today=maps[t]?.get(d);if(!today)continue;let p=account.positions[t],prev=di?maps[t].get(dates[di-1]):null;
+   if(today.O<=p.stop)closePosition(t,d,today.O,'Стоп при гэпе');
+   else if(today.L<=p.stop)closePosition(t,d,p.stop,'Стоп');
+   else if(prev&&prev.sell)closePosition(t,d,today.O,'Сигнал выхода');
+  }
+  let mv=markValue(d,maps),equity=account.cash+mv;account.peak=Math.max(account.peak,equity);
+  if((account.peak-equity)/account.peak>=CFG.maxDD)account.halted=true;
+  // Entries: signal from previous close, fill at current open.
+  if(!account.halted&&Object.keys(account.positions).length<CFG.maxPositions){
+   let candidates=[];
+   for(let t of TICKERS){if(account.positions[t])continue;let today=maps[t]?.get(d),prev=di?maps[t]?.get(dates[di-1]):null;if(today&&prev?.buy)candidates.push({t,today,prev});}
+   candidates.sort((a,b)=>(b.prev.V/(b.prev.v20||1))-(a.prev.V/(a.prev.v20||1)));
+   for(let x of candidates){if(Object.keys(account.positions).length>=CFG.maxPositions)break;
+    let entry=buyFill(x.today.O),stop=entry-2.5*x.prev.atr;if(!(stop>0&&stop<entry))continue;
+    let riskBudget=equity*CFG.risk,per=(entry-stop)+entry*(2*CFG.fee+2*CFG.slip),lot=LOT[x.t]||1;
+    let maxByRisk=Math.floor(riskBudget/per),maxByValue=Math.floor(CFG.maxPosition/entry),maxAffordable=Math.floor(account.cash/(entry*(1+CFG.fee)));
+    let qty=Math.floor(Math.min(maxByRisk,maxByValue,maxAffordable)/lot)*lot;if(qty<lot)continue;
+    let cost=entry*qty,entryFee=fee(cost);account.cash-=cost+entryFee;
+    account.positions[x.t]={qty,entry,stop,entryFee,last:x.today.C,opened:d};
+    account.trades.push({date:d,ticker:x.t,side:'Покупка',qty,price:entry,pnl:null,reason:'Сигнал стратегии'});
+   }
+  }
+  // Update marks and tighten trailing stop after close; new stop applies from next session.
+  for(let t of Object.keys(account.positions)){let today=maps[t]?.get(d);if(!today)continue;let p=account.positions[t];p.last=today.C;if(today.atr>0)p.stop=Math.max(p.stop,today.C-2.5*today.atr);}
+  let closeEquity=account.cash+markValue(d,maps);account.peak=Math.max(account.peak,closeEquity);
+  account.curve.push({date:d,equity:closeEquity});account.processedThrough=d;count++;
+ }
+ return count;
+}
+function render(){
+ let mv=Object.values(account.positions).reduce((s,p)=>s+p.last*p.qty,0),eq=account.cash+mv,pnl=eq-CFG.initial,dd=account.peak?100*(account.peak-eq)/account.peak:0;
+ $('equity').textContent=rub(eq);$('cash').textContent=rub(account.cash);$('pnl').textContent='Результат: '+(pnl>=0?'+':'')+rub(pnl);$('pnl').className='sub '+(pnl>=0?'green':'red');
+ $('openCount').textContent=`Позиции: ${Object.keys(account.positions).length} / ${CFG.maxPositions}`;$('tradeCount').textContent=account.trades.filter(x=>x.side==='Продажа').length;
+ $('dd').textContent=dd.toFixed(2).replace('.',',')+'%';$('riskState').textContent=account.halted?'Новые входы остановлены':'Риск-контроль активен';$('riskState').className='sub '+(account.halted?'red':'green');
+ let ps=Object.entries(account.positions);$('positions').innerHTML=ps.length?ps.map(([t,p])=>`<tr><td>${t}</td><td>${p.qty}</td><td>${p.entry.toFixed(2)}</td><td>${p.stop.toFixed(2)}</td><td>${rub(p.last*p.qty)}</td></tr>`).join(''):'<tr><td colspan="5" class="muted">Нет открытых позиций</td></tr>';
+ let closed=account.trades.filter(x=>x.side==='Продажа').slice(-30).reverse();$('history').innerHTML=closed.length?closed.map(x=>`<tr><td>${x.date}</td><td>${x.ticker}</td><td>${x.reason}</td><td class="${x.pnl>=0?'green':'red'}">${x.pnl>=0?'+':''}${rub(x.pnl)}</td></tr>`).join(''):'<tr><td colspan="4" class="muted">Сделок пока нет</td></tr>';
+ let sig=Object.entries(account.signals);$('signals').innerHTML=sig.length?sig.map(([t,s])=>`<tr><td><b>${t}</b></td><td>${s.close.toFixed(2)} ₽</td><td>${s.rsi==null?'—':s.rsi.toFixed(1)}</td><td class="${s.buy?'green':s.sell?'red':'amber'}">${s.buy?'ПОКУПКА':s.sell?'ВЫХОД':'ОЖИДАНИЕ'}</td></tr>`).join(''):'<tr><td colspan="4" class="muted">Данные ещё не загружены</td></tr>';
+ $('chartLabel').textContent=account.processedThrough?`Обработано по ${account.processedThrough}; сессий в истории: ${account.curve.length}`:'График появится после обновления.';
+ drawChart();
+}
+function drawChart(){let c=$('chart'),ctx=c.getContext('2d'),w=c.clientWidth,h=160,dpr=devicePixelRatio||1;c.width=w*dpr;c.height=h*dpr;ctx.scale(dpr,dpr);ctx.clearRect(0,0,w,h);let a=account.curve;if(!a.length)return;let v=a.map(x=>x.equity),lo=Math.min(...v,CFG.initial),hi=Math.max(...v,CFG.initial);if(hi===lo)hi=lo+1;ctx.strokeStyle='#79aaff';ctx.lineWidth=2;ctx.beginPath();v.forEach((n,i)=>{let x=8+i/(Math.max(1,v.length-1))*(w-16),y=h-10-(n-lo)/(hi-lo)*(h-20);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke();ctx.strokeStyle='#62748b';ctx.setLineDash([4,4]);let y=h-10-(CFG.initial-lo)/(hi-lo)*(h-20);ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();ctx.setLineDash([]);}
+async function update(){
+ let btn=$('update');btn.disabled=true;
+ try{
+  let data={};for(let t of TICKERS){$('status').textContent='Получаем дневные свечи '+t+'…';data[t]=await fetchTicker(t);let last=data[t][data[t].length-1];account.lastPrices[t]=last.C;let n=data[t].length-1;account.signals[t]={close:last.C,rsi:last.rsi,buy:last.buy,sell:last.sell};}
+  $('status').textContent='Обрабатываем новые торговые сессии и виртуальные ордера…';
+  let n=processData(data);persist();render();
+  $('status').textContent=n?`Готово: обработано новых сессий — ${n}. Последняя дата: ${account.processedThrough}. Все сделки виртуальные.`:`Новых сессий нет. Портфель актуален на ${account.processedThrough||'пока без истории'}.`;
+ }catch(e){$('status').textContent='Ошибка загрузки/анализа: '+e.message+'. Проверь интернет. Если MOEX ISS блокирует запросы из локального файла, открой HTML через HTTPS-хостинг.';}
+ finally{btn.disabled=false;}
+}
+$('update').addEventListener('click',update);
+$('reset').addEventListener('click',()=>{if(confirm('Удалить виртуальный портфель и журнал? При следующем обновлении история будет рассчитана заново с 01.01.2024.')){account=fresh();persist();render();$('status').textContent='Виртуальный счёт сброшен.';}});
+window.addEventListener('resize',drawChart);restore();
+</script></body></html>
